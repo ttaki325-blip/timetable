@@ -1,13 +1,13 @@
-// ▼ Firebase 콘솔 > 프로젝트 설정 > 내 앱(웹)에서 복사한 값을 붙여넣으세요.
-//   비워 두면 "미리보기 모드"로 이 컴퓨터에만 저장돼요.
+// 모두의 시간표 설정 (닌자 게임 Firebase 프로젝트 사용)
 window.FIREBASE_CONFIG = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyBUaWRmlZRNN2VYg2FSUdBK2k2QAdeA2vs",
+  authDomain: "ninja-game-56862.firebaseapp.com",
+  databaseURL: "https://ninja-game-56862-default-rtdb.firebaseio.com",
+  projectId: "ninja-game-56862",
+  storageBucket: "ninja-game-56862.firebasestorage.app",
+  messagingSenderId: "94100640359",
+  appId: "1:94100640359:web:cc68c63cae9d05fff5bac2"
 };
 
-// ▼ 화면 위에 보일 학교 이름
-window.SCHOOL_NAME = "";
+// 화면 위에 보일 학교 이름 (따옴표 안에 적으세요)
+window.SCHOOL_NAME = "서울대치초등학교";
