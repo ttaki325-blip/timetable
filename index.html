@@ -130,6 +130,27 @@ dialog::backdrop{background:rgba(15,22,36,.45)}
 .subjrow small{display:block;color:var(--ink-2);font-size:13px}
 .subjrow input[type=text]{padding:6px 8px;font-size:15px;width:100%}
 
+/* 학년 고르기 */
+.gpick{max-width:640px;margin:8vh auto;padding:0 16px}
+.gpick h1{font-size:30px}
+.gpq{font-size:20px;font-weight:700;margin:22px 0 12px}
+.gpgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.gpgrid button{border:1px solid var(--rule);background:var(--sheet);border-radius:14px;padding:22px 8px 16px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
+.gpgrid button b{font-size:26px;letter-spacing:-.02em}
+.gpgrid button small{font-size:13.5px;color:var(--ink-2)}
+.gpgrid button:hover{border-color:var(--ink);box-shadow:0 2px 10px rgba(20,30,60,.08)}
+.gpgrid button[aria-current="true"]{border:2px solid var(--ink)}
+.me.grade{font-weight:700;color:var(--ink)}
+/* 누가 가능? */
+.cell.free b{font-size:19px;font-weight:700;color:var(--ok)}
+.cell.free.zero b{color:var(--no)}
+.freegroup{margin:4px 0 12px}
+.freegroup h3{font-size:14.5px;margin:0 0 6px;color:var(--ink-2)}
+.freegroup .chips .chip small{font-weight:500;color:var(--ink-2);margin-left:3px}
+.freegroup .chips .chip:hover small{color:inherit}
+.freebox summary{cursor:pointer;font-weight:600;color:var(--ok);font-size:15px;padding:2px 0 8px}
+.absline{font-size:14px;color:var(--no);margin:0 0 10px}
+
 /* 시작 화면 */
 .gate{max-width:420px;margin:12vh auto;background:var(--sheet);border:1px solid var(--rule);border-radius:16px;padding:24px}
 .gate h1{margin-bottom:6px}
@@ -145,6 +166,8 @@ dialog::backdrop{background:rgba(15,22,36,.45)}
   .cell{font-size:14px;min-height:48px}
   .tt th.rowh{padding:4px 5px;font-size:13px}
   .seg button{font-size:13px}
+  .gpgrid button{padding:16px 6px 12px}
+  .gpgrid button b{font-size:22px}
   .f2{grid-template-columns:1fr}
 }
 @media print{
@@ -165,6 +188,15 @@ dialog::backdrop{background:rgba(15,22,36,.45)}
   <button class="btn primary" id="gateGo">들어가기</button>
 </div>
 
+<!-- 학년 고르기 -->
+<div class="gpick" id="gradePick" hidden>
+  <h1>모두의 시간표</h1>
+  <p class="school" id="gpSchool"></p>
+  <p class="gpq">몇 학년 시간표를 볼까요?</p>
+  <div class="gpgrid" id="gpGrid"></div>
+  <p class="lead" style="margin-top:14px">다음부터는 고른 학년으로 바로 열려요. 위쪽 학년 버튼으로 언제든 바꿀 수 있어요.</p>
+</div>
+
 <div class="wrap" id="app" hidden>
   <header class="top">
     <div>
@@ -173,15 +205,17 @@ dialog::backdrop{background:rgba(15,22,36,.45)}
     </div>
     <div class="meta">
       <span class="sync" id="sync"><i></i><span>연결 중</span></span>
+      <button class="me grade" id="gradeBtn" aria-label="학년 바꾸기"></button>
       <button class="me" id="meBtn"></button>
     </div>
   </header>
   <div id="modeBanner"></div>
 
   <nav class="tabs" role="tablist">
-    <button role="tab" data-tab="all" aria-selected="true">전체</button>
+    <button role="tab" data-tab="all" aria-selected="true">시간표</button>
     <button role="tab" data-tab="cls" aria-selected="false">반별</button>
     <button role="tab" data-tab="tch" aria-selected="false">선생님별</button>
+    <button role="tab" data-tab="free" aria-selected="false">누가 가능?</button>
     <button role="tab" data-tab="list" aria-selected="false">변경 목록</button>
     <button role="tab" data-tab="set" aria-selected="false">설정</button>
   </nav>
@@ -212,6 +246,11 @@ dialog::backdrop{background:rgba(15,22,36,.45)}
     </div>
     <p class="lead" id="tchInfo"></p>
     <div class="gridwrap"><table class="tt" id="tchGrid"></table></div>
+  </section>
+
+  <section id="tab-free" hidden>
+    <p class="lead">칸을 누르면 그 시간에 수업이 없는 선생님이 나와요. 날짜별 변경(수업 교환, 외부교육, 출장·부재)까지 반영해요. 원어민 선생님은 세지 않아요.</p>
+    <div class="gridwrap"><table class="tt" id="freeGrid"></table></div>
   </section>
 
   <section id="tab-list" hidden>
@@ -296,6 +335,15 @@ dialog::backdrop{background:rgba(15,22,36,.45)}
       <button type="button" class="btn danger" id="fDelete" hidden>삭제</button>
     </div>
     <div class="existing" id="fExisting" hidden><h3>이 칸에 입력된 변경</h3><div id="fExistingList"></div></div>
+    <details class="existing freebox" id="fFree" hidden><summary id="fFreeSum"></summary><div id="fFreeList"></div></details>
+  </form>
+</dialog>
+
+<dialog id="freeDlg">
+  <form method="dialog" class="dlg">
+    <h2 id="freeTitle"></h2>
+    <div id="freeBody"></div>
+    <div class="row"><button type="button" class="btn primary" id="freeAdd">이 시간 변경 입력</button><button type="button" class="btn" id="freeClose">닫기</button></div>
   </form>
 </dialog>
 
@@ -463,7 +511,10 @@ function renderBar(){
 }
 
 /* ================== 화면: 전체 ================== */
-let gradeF=lsGet("ett-grade","all");
+let GSEL=lsGet("ett-gsel","");
+let gradeF=GSEL||lsGet("ett-grade","all");
+const gradeOf=k=>k.split("-")[0];
+const gradeClasses=()=>GSEL?IDX.classes.filter(k=>gradeOf(k)===GSEL):IDX.classes;
 function renderAll_(){
   const grades=[...new Set(IDX.classes.map(k=>k.split("-")[0]))];
   $("#gradeChips").innerHTML=[["all","전체"],...grades.map(g=>[g,g+"학년"])].map(([v,l])=>`<button class="chip" data-g="${v}" aria-pressed="${gradeF===v}">${l}</button>`).join("");
@@ -489,9 +540,9 @@ function weekHead(){
 let selCls=lsGet("ett-cls","");
 function renderCls(){
   const sel=$("#clsSelect");
-  if(!IDX.classes.includes(selCls))selCls=IDX.classes[0]||"";
-  const byG={};IDX.classes.forEach(k=>(byG[k.split("-")[0]]=byG[k.split("-")[0]]||[]).push(k));
-  sel.innerHTML=Object.entries(byG).map(([g,ks])=>`<optgroup label="${g}학년">${ks.map(k=>`<option value="${k}" ${k===selCls?"selected":""}>${k}반 ${esc(IDX.homeOf[k]||"")}</option>`).join("")}</optgroup>`).join("");
+  const gk=gradeClasses();
+  if(!gk.includes(selCls))selCls=gk[0]||"";
+  sel.innerHTML=gk.map(k=>`<option value="${k}" ${k===selCls?"selected":""}>${k}반 ${esc(IDX.homeOf[k]||"")}</option>`).join("");
   const g=$("#clsGrid");if(!base){g.innerHTML=noBase();return}
   const w=weekDates(viewDate);
   let h=weekHead()+"<tbody>";
@@ -511,8 +562,13 @@ function renderTch(){
   const all=IDX.teachers.slice().sort((a,b)=>a.localeCompare(b,"ko"));
   const list=q?all.filter(n=>n.includes(q)):all;
   if(q&&list.includes(q))selTch=q;
-  if(!list.includes(selTch))selTch=list[0]||"";
-  const groups={"담임":[],"전담·기타":[]};list.forEach(n=>(IDX.clsOf[n]?groups["담임"]:groups["전담·기타"]).push(n));
+  if(!list.includes(selTch))selTch="";
+  const gl=GSEL?`${GSEL}학년 담임`:"담임";
+  const groups={[gl]:[],"교과전담·기타":[],"다른 학년 담임":[]};
+  const ord=n=>IDX.classes.indexOf(IDX.clsOf[n]);
+  list.forEach(n=>{const c=IDX.clsOf[n];(!c?groups["교과전담·기타"]:(!GSEL||gradeOf(c)===GSEL)?groups[gl]:groups["다른 학년 담임"]).push(n)});
+  groups[gl].sort((a,b)=>ord(a)-ord(b));groups["다른 학년 담임"].sort((a,b)=>ord(a)-ord(b));
+  if(!selTch)selTch=(groups[gl][0]||list[0]||"");
   sel.innerHTML=list.length?Object.entries(groups).filter(([,a])=>a.length).map(([g,a])=>`<optgroup label="${g}">${a.map(n=>`<option ${n===selTch?"selected":""}>${esc(n)}</option>`).join("")}</optgroup>`).join(""):`<option>검색 결과 없음</option>`;
   const g=$("#tchGrid");
   if(!base){g.innerHTML=noBase();$("#tchInfo").textContent="";return}
@@ -543,6 +599,55 @@ function renderTch(){
     h+="</tr>";
   }
   g.innerHTML=h+"</tbody>";
+}
+
+/* ================== 화면: 누가 가능? ================== */
+const isNativeName=n=>/[A-Za-z]/.test(n);
+function busyInfo(date,p){
+  const busy=new Set();
+  IDX.classes.forEach(k=>{const e=effCell(k,date,p);e.teachers.forEach(t=>busy.add(t));if(e.kinds.includes("ev")&&IDX.homeOf[k])busy.add(IDX.homeOf[k])});
+  const absent=new Map();changes.forEach(ch=>{if(ch.type==="absent"&&ch.date===date&&(ch.periods||[]).includes(p))absent.set(ch.teacher,ch.reason||"")});
+  return {busy,absent};
+}
+function freeGroups(date,p){
+  const {busy,absent}=busyInfo(date,p);
+  const free=IDX.teachers.filter(n=>!busy.has(n)&&!absent.has(n)&&!isNativeName(n));
+  const mine=[],sub=[],other=[];
+  free.forEach(n=>{const c=IDX.clsOf[n];if(!c)sub.push(n);else if(!GSEL||gradeOf(c)===GSEL)mine.push(n);else other.push(n)});
+  const ord=n=>IDX.classes.indexOf(IDX.clsOf[n]);
+  mine.sort((a,b)=>ord(a)-ord(b));other.sort((a,b)=>ord(a)-ord(b));sub.sort((a,b)=>a.localeCompare(b,"ko"));
+  return {total:free.length,mine,groups:[[GSEL?`${GSEL}학년 담임`:"담임",mine],["교과전담·기타",sub],["다른 학년 담임",other]],absent:[...absent]};
+}
+function freeHTML(fg){
+  let h="";
+  if(fg.absent.length)h+=`<p class="absline">부재: ${fg.absent.map(([n,r])=>r?`${esc(n)}(${esc(r)})`:esc(n)).join(", ")}</p>`;
+  fg.groups.forEach(([title,names])=>{if(!names.length)return;
+    h+=`<div class="freegroup"><h3>${esc(title)} ${names.length}명</h3><div class="chips">${names.map(n=>`<button type="button" class="chip" data-goteacher="${esc(n)}" title="${esc(n)} 선생님 시간표 보기">${esc(n)}${IDX.clsOf[n]?`<small>${esc(IDX.clsOf[n])}</small>`:""}</button>`).join("")}</div></div>`});
+  if(!fg.total)h+=`<p class="empty">이 시간에 수업이 없는 선생님이 없어요.</p>`;
+  return h;
+}
+function renderFree(){
+  const g=$("#freeGrid");if(!base){g.innerHTML=noBase();return}
+  const w=weekDates(viewDate);
+  let h=weekHead()+"<tbody>";
+  for(let p=1;p<=MAXP;p++){
+    h+=`<tr><th class="rowh">${p}</th>`;
+    DAYS.forEach(([d,n],i)=>{
+      if(p>n){h+=`<td class="na"></td>`;return}
+      const fg=freeGroups(w[i],p);
+      h+=`<td class="${w[i]===TODAY?"today":""}"><button class="cell free ${fg.total?"":"zero"}" data-free-date="${w[i]}" data-free-p="${p}" aria-label="${mdk(w[i])} ${p}교시 수업 없는 선생님 ${fg.total}명"><b>${fg.total}명</b>${GSEL?`<small>${GSEL}학년 담임 ${fg.mine.length}명</small>`:""}</button></td>`;
+    });
+    h+="</tr>";
+  }
+  g.innerHTML=h+"</tbody>";
+}
+let freeCur=null;
+function openFree(date,p){
+  freeCur={date,p};
+  const fg=freeGroups(date,p);
+  $("#freeTitle").textContent=`${mdk(date)} ${DAYNAME[dayKey(date)]} ${p}교시 · 수업 없는 선생님 ${fg.total}명`;
+  $("#freeBody").innerHTML=freeHTML(fg);
+  $("#freeDlg").showModal();
 }
 
 /* ================== 화면: 변경 목록 ================== */
@@ -602,6 +707,8 @@ function renderAll(){
   if(tab==="all")renderAll_();
   if(tab==="cls")renderCls();
   if(tab==="tch")renderTch();
+  if(tab==="free")renderFree();
+  renderGradeBtn();
   if(tab==="list")renderList();
   if(tab==="set")renderSet();
   document.querySelectorAll(".legendslot").forEach(x=>x.remove());
@@ -687,6 +794,9 @@ function openChg({type="change",cls,date,p,teacher,edit}={}){
     return c.date===date&&(c.periods||[]).includes(p);
   }):[];
   $("#fExisting").hidden=!ex.length;$("#fExistingList").innerHTML=ex.map(c=>itemHTML(c)).join("");
+  const showFree=!ch&&date&&p&&dayKey(date);
+  $("#fFree").hidden=!showFree;$("#fFree").open=false;
+  if(showFree){const fg=freeGroups(date,p);$("#fFreeSum").textContent=`이 시간 수업 없는 선생님 ${fg.total}명 보기`;$("#fFreeList").innerHTML=freeHTML(fg)}
   $("#chgDlg").showModal();
 }
 function collect(){
@@ -826,6 +936,8 @@ $("#tchSelect").onchange=e=>{selTch=e.target.value;lsSet("ett-tch",selTch);rende
 $("#tchSearch").oninput=()=>renderAll();
 $("#listFilter").onclick=e=>{const b=e.target.closest("[data-f]");if(!b)return;if(b.dataset.f==="mine"&&!me){toast("설정 탭에서 내 이름을 먼저 적어 주세요.");return}listF=b.dataset.f;renderAll()};
 document.addEventListener("click",e=>{
+  const fc=e.target.closest("[data-free-date]");
+  if(fc){openFree(fc.dataset.freeDate,+fc.dataset.freeP);return}
   const c=e.target.closest(".tt .cell");
   if(c){if(c.dataset.absentOf){openChg({type:"absent",date:c.dataset.date,p:+c.dataset.p,teacher:c.dataset.absentOf});return}
     const cls=c.dataset.cls,date=c.dataset.date,p=+c.dataset.p;
@@ -854,6 +966,27 @@ $("#importBox").onclick=e=>{if(e.target.id==="impSave")saveImported();if(e.targe
 $("#baseDown").onclick=()=>{if(!base){toast("저장된 기본 시간표가 없어요.");return}
   const url=URL.createObjectURL(new Blob([JSON.stringify(base)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download=`기본시간표_${ymd(new Date())}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)};
 
+/* ================== 학년 고르기 ================== */
+function renderGradeBtn(){$("#gradeBtn").textContent=GSEL?`${GSEL}학년 ▾`:"학년 고르기";}
+function renderGradePick(){
+  $("#gpSchool").textContent=window.SCHOOL_NAME||"";
+  const cnt=g=>IDX.classes.filter(k=>gradeOf(k)===String(g)).length;
+  $("#gpGrid").innerHTML=[1,2,3,4,5,6].map(g=>`<button data-pick="${g}" aria-current="${GSEL===String(g)}"><b>${g}학년</b><small>${base?`${cnt(g)}개 반`:"&nbsp;"}</small></button>`).join("");
+}
+function showGradePick(){$("#app").hidden=true;$("#gradePick").hidden=false;renderGradePick()}
+$("#gpGrid").onclick=e=>{const b=e.target.closest("[data-pick]");if(!b)return;
+  GSEL=b.dataset.pick;lsSet("ett-gsel",GSEL);gradeF=GSEL;lsSet("ett-grade",GSEL);
+  if(!selCls||gradeOf(selCls)!==GSEL)selCls="";
+  if(selTch&&IDX.clsOf[selTch]&&gradeOf(IDX.clsOf[selTch])!==GSEL)selTch="";
+  $("#gradePick").hidden=true;$("#app").hidden=false;selectTab("all");};
+$("#gradeBtn").onclick=showGradePick;
+$("#freeClose").onclick=()=>$("#freeDlg").close();
+$("#freeDlg").addEventListener("click",e=>{if(e.target===e.currentTarget)e.currentTarget.close()});
+$("#freeAdd").onclick=()=>{const {date,p}=freeCur;$("#freeDlg").close();openChg({type:"change",cls:selCls||gradeClasses()[0],date,p})};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-goteacher]");if(!b)return;
+  const n=b.dataset.goteacher;document.querySelectorAll("dialog[open]").forEach(d=>d.close());
+  selTch=n;lsSet("ett-tch",n);$("#tchSearch").value="";selectTab("tch")},true);
+
 /* ================== 시작 ================== */
 function showGate(msg){$("#app").hidden=true;$("#gate").hidden=false;$("#gateErr").textContent=msg||"";$("#gateCode").value="";$("#gateCode").focus()}
 $("#gateGo").onclick=()=>{const c=$("#gateCode").value.trim();if(!c){$("#gateErr").textContent="학교 코드를 입력해 주세요.";return}lsSet("ett-code",c);if(location.hash.slice(1)!==c)location.hash=c;else location.reload()};
@@ -874,8 +1007,9 @@ async function start(){
     $("#modeBanner").innerHTML=`<div class="banner">미리보기 모드예요. config.js에 Firebase 설정을 넣기 전까지는 이 컴퓨터에만 저장돼요.</div>`;
     store=localStore();
   }
-  store.watchBase(d=>{base=d;buildIndex();renderAll()});
+  store.watchBase(d=>{base=d;buildIndex();renderAll();if(!$("#gradePick").hidden)renderGradePick()});
   watchWeek();
+  if(!GSEL)showGradePick();
   renderAll();
 }
 start();
