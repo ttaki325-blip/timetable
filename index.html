@@ -148,6 +148,18 @@ dialog::backdrop{background:rgba(15,22,36,.45)}
 .freegroup h3{font-size:14.5px;margin:0 0 6px;color:var(--ink-2)}
 .freegroup .chips .chip small{font-weight:500;color:var(--ink-2);margin-left:3px}
 .freegroup .chips .chip:hover small{color:inherit}
+.cellinfo{font-size:16px;font-weight:600;margin:0 0 12px;padding:10px 12px;background:var(--rule-2);border-radius:10px}
+.cellinfo small{display:block;font-weight:500;color:var(--ink-2);font-size:14px}
+.plan td,.plan th{font-size:13px}
+.plan .pc{min-height:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px 1px;line-height:1.2}
+.plan .pc.on{background:var(--ev-bg);color:var(--ev);font-weight:700;box-shadow:inset 0 0 0 2px var(--ev)}
+.plan .pc.sub{color:var(--ink-2)}
+.plan .pc small{font-size:11px;font-weight:500}
+.plan thead th.dayh{border-left:2px solid var(--ink)}
+.plan td.dstart{border-left:2px solid var(--ink)}
+.instlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin:12px 0}
+.instlist div{background:var(--sheet);border:1px solid var(--rule-2);border-radius:10px;padding:8px 10px;font-size:14px}
+.instlist b{display:block;font-size:15px;margin-bottom:2px}
 .freebox summary{cursor:pointer;font-weight:600;color:var(--ok);font-size:15px;padding:2px 0 8px}
 .absline{font-size:14px;color:var(--no);margin:0 0 10px}
 
@@ -216,7 +228,7 @@ dialog::backdrop{background:rgba(15,22,36,.45)}
     <button role="tab" data-tab="cls" aria-selected="false">반별</button>
     <button role="tab" data-tab="tch" aria-selected="false">선생님별</button>
     <button role="tab" data-tab="free" aria-selected="false">누가 가능?</button>
-    <button role="tab" data-tab="list" aria-selected="false">변경 목록</button>
+    <button role="tab" data-tab="inst" aria-selected="false">강사 배정</button>
     <button role="tab" data-tab="set" aria-selected="false">설정</button>
   </nav>
 
@@ -226,7 +238,7 @@ dialog::backdrop{background:rgba(15,22,36,.45)}
     <button class="icon" id="nextBtn" aria-label="다음">›</button>
     <button class="btn sm" id="todayBtn">오늘</button>
     <span class="spacer"></span>
-    <button class="btn primary" id="addBtn">+ 변경 입력</button>
+
   </div>
 
   <section id="tab-all">
@@ -263,6 +275,29 @@ dialog::backdrop{background:rgba(15,22,36,.45)}
       <button class="chip" data-f="mine" aria-pressed="false">내가 입력한 것</button>
     </div></div>
     <div id="listBox"></div>
+  </section>
+
+  <section id="tab-inst" hidden>
+    <div class="card">
+      <h2>강사 수업 자동 배정</h2>
+      <p class="lead">날짜와 강사 수를 정하면, 반마다 담임 수업 시간 중 이어진 시간을 찾아 강사가 겹치지 않게 배정해요. 전담 수업, ◯표시 수업(스포츠강사·보건 등), 이미 행사가 있는 시간은 피해요.</p>
+      <div class="f2">
+        <div class="f"><label for="iName">수업 이름</label><input type="text" id="iName" placeholder="예: 생존수영 이론, 진로 체험"></div>
+        <div class="f"><label for="iHours">반마다 몇 시간 (이어서)</label><select id="iHours"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div>
+      </div>
+      <div class="f" style="margin-top:10px"><span class="lbl">날짜 (위쪽 주에서 고르기)</span><div class="periods" id="iDays"></div></div>
+      <div class="f2" style="margin-top:10px">
+        <div class="f"><label for="iCount">강사 수</label><input type="text" id="iCount" inputmode="numeric" value="6"></div>
+        <div class="f"><label for="iNames">강사 이름 (선택, 쉼표로 나눠 적기)</label><input type="text" id="iNames" placeholder="예: 김강사, 이강사"></div>
+      </div>
+      <div class="f" style="margin-top:10px"><span class="lbl">쓸 수 있는 교시</span><div class="periods" id="iPeriods"></div></div>
+      <div class="f" style="margin-top:10px"><span class="lbl">대상 반</span><div class="clsbox" id="iClasses"></div></div>
+      <label class="row" style="margin-top:10px;font-size:15px;gap:6px"><input type="checkbox" id="iAllowSub" style="width:18px;height:18px">전담 수업 시간에도 넣어도 돼요</label>
+      <p class="err" id="iErr"></p>
+      <button class="btn primary" id="iRun">자동 배정</button>
+    </div>
+    <div id="iResult"></div>
+    <div class="card"><h2>이 주에 저장된 강사 수업</h2><div id="iSaved"></div></div>
   </section>
 
   <section id="tab-set" hidden>
@@ -343,7 +378,7 @@ dialog::backdrop{background:rgba(15,22,36,.45)}
   <form method="dialog" class="dlg">
     <h2 id="freeTitle"></h2>
     <div id="freeBody"></div>
-    <div class="row"><button type="button" class="btn primary" id="freeAdd">이 시간 변경 입력</button><button type="button" class="btn" id="freeClose">닫기</button></div>
+    <div class="row"><button type="button" class="btn" id="freeClose">닫기</button></div>
   </form>
 </dialog>
 
@@ -488,12 +523,13 @@ function effCell(cls,date,p){
 const tint=c=>c?`--tint:rgba(${c},.32)`:"";
 function cellHTML(e,{cls,date,p,showTeacher,teacherView}){
   const k=e.kinds;const cl=k.includes("ev")?"ev":k.includes("chg")?"chg":k.includes("swap")?"swap":"";
-  const badge=k.includes("ev")?`<span class="badge b-ev">${BADGE.event}</span>`:k.includes("chg")?`<span class="badge b-chg">${BADGE.change}</span>`:k.includes("swap")?`<span class="badge b-swap">${BADGE.swap}</span>`:"";
+  const evc=k.includes("ev")&&e.chgs.find(c=>c.type==="event");
+  const badge=k.includes("ev")?`<span class="badge b-ev">${evc&&evc.prog?"강사":BADGE.event}</span>`:k.includes("chg")?`<span class="badge b-chg">${BADGE.change}</span>`:k.includes("swap")?`<span class="badge b-swap">${BADGE.swap}</span>`:"";
   let main=esc(e.t||""),sub="";
   if(teacherView)main=esc(cls)+(e.t?" "+esc(e.t):"");
   else if(showTeacher&&e.teachers.length&&e.sub)sub=`<small>${esc(e.teachers.join(", "))}</small>`;
   if(k.includes("swap")&&e.from)sub=`<small>${esc(dayKey(e.from[0]))}${e.from[1]}에서</small>`;
-  if(k.includes("ev")&&e.chgs.length){const ev=e.chgs.find(c=>c.type==="event");if(ev&&ev.note)sub=`<small>${esc(ev.note)}</small>`}
+  if(k.includes("ev")&&e.chgs.length){const ev=e.chgs.find(c=>c.type==="event");if(ev&&(ev.teacher||ev.note))sub=`<small>${esc(ev.teacher||ev.note)}</small>`}
   const abs=e.absent?`<span class="abs">${esc(e.absent.teacher)} ${esc(e.absent.reason||"부재")}</span>`:"";
   const label=`${cls} ${mdk(date)} ${p}교시 ${e.t||"수업 없음"}${cl?" ("+(TYPES[{ev:"event",chg:"change",swap:"swap"}[cl]])+")":""}${e.absent?" 선생님 부재":""}`;
   return `<button class="cell ${cl}" style="${cl?"":tint(e.c)}" data-cls="${esc(cls)}" data-date="${date}" data-p="${p}" aria-label="${esc(label)}">${badge}${main||"&nbsp;"}${sub}${abs}</button>`;
@@ -649,6 +685,162 @@ function openFree(date,p){
   $("#freeBody").innerHTML=freeHTML(fg);
   $("#freeDlg").showModal();
 }
+function openCell(cls,date,p){
+  freeCur={date,p};
+  const e=effCell(cls,date,p),fg=freeGroups(date,p);
+  const ev=e.chgs.find(c=>c.type==="event");
+  let info;
+  if(ev)info=`${esc(ev.title)}${ev.teacher?` · ${esc(ev.teacher)}`:""}<small>${ev.prog?"강사 수업":"외부교육·행사"}${ev.by?` · ${esc(ev.by)} 저장`:""}</small>`;
+  else if(e.t)info=`${esc(e.t)}${e.teachers.length?` · ${esc(e.teachers.join(", "))}`:""}<small>${e.sub?"전담 수업":"담임 수업"}</small>`;
+  else info=`수업 없음`;
+  $("#freeTitle").textContent=`${cls}반 · ${mdk(date)} ${DAYNAME[dayKey(date)]} ${p}교시`;
+  $("#freeBody").innerHTML=`<p class="cellinfo">${info}</p><h3 style="font-size:16px;margin:0 0 8px">이 시간 수업 없는 선생님 ${fg.total}명</h3>`+freeHTML(fg);
+  $("#freeDlg").showModal();
+}
+
+/* ================== 강사 수업 자동 배정 ================== */
+let IF=null;      // 폼 상태
+let PLAN=null;    // 배정 결과
+function instInit(){
+  const w=weekDates(viewDate);
+  if(!IF||IF.week!==mondayOf(viewDate)){
+    const days=new Set(w.filter(d=>d>=TODAY).slice(0,2));if(!days.size)days.add(w[0]);
+    IF={week:mondayOf(viewDate),days,periods:new Set([1,2,3,4,5,6]),classes:new Set(gradeClasses())};PLAN=null;
+  }
+  IF.classes.forEach(k=>{if(!IDX.classes.includes(k))IF.classes.delete(k)});
+}
+function renderInst(){
+  instInit();
+  const w=weekDates(viewDate);
+  $("#iDays").innerHTML=w.map(d=>`<button type="button" data-iday="${d}" aria-pressed="${IF.days.has(d)}">${dayKey(d)} ${md(d)}</button>`).join("");
+  $("#iPeriods").innerHTML=[1,2,3,4,5,6].map(p=>`<button type="button" data-ip="${p}" aria-pressed="${IF.periods.has(p)}">${p}</button>`).join("");
+  const byG={};IDX.classes.forEach(k=>(byG[gradeOf(k)]=byG[gradeOf(k)]||[]).push(k));
+  const gs=Object.keys(byG).sort((a,b)=>(a===GSEL?-1:b===GSEL?1:a-b));
+  $("#iClasses").innerHTML=gs.map(g=>`<div class="clsrow"><button type="button" class="gbtn" data-ig="${g}" aria-pressed="${byG[g].every(k=>IF.classes.has(k))}">${g}학년</button>${byG[g].map(k=>`<button type="button" data-ik="${k}" aria-pressed="${IF.classes.has(k)}">${k.split("-")[1]}</button>`).join("")}</div>`).join("");
+  renderPlan();renderSavedInst();
+}
+function instNames(){
+  const names=$("#iNames").value.split(/[,，\n]/).map(x=>x.trim()).filter(Boolean);
+  if(names.length)return names;
+  const n=parseInt($("#iCount").value,10);
+  return Number.isFinite(n)&&n>0&&n<=40?Array.from({length:n},(_,i)=>`강사${i+1}`):[];
+}
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function planProgram({days,H,names,classes,periods,allowSub}){
+  const N=names.length,opts={},why={};
+  classes.forEach(k=>{
+    const o=[];
+    days.forEach(date=>{const n=nP(dayKey(date));
+      for(let s=1;s+H-1<=n;s++){let ok=true;const reps=[];
+        for(let p=s;p<s+H;p++){
+          if(!periods.has(p)){ok=false;break}
+          const e=effCell(k,date,p);
+          if(!e.t||e.kinds.length){ok=false;break}
+          if(!allowSub&&(e.sub||e.c||/◯/.test(e.t))){ok=false;break}
+          reps.push(e.t);
+        }
+        if(ok)o.push({date,s,reps});
+      }});
+    opts[k]=o;if(!o.length)why[k]=allowSub?`고른 날짜·교시에 ${H}시간 이어진 빈칸이 없어요`:`고른 날짜에 담임 수업이 ${H}시간 이어진 칸이 없어요`;
+  });
+  const load={},K=(d,p)=>d+"|"+p;
+  const fits=o=>{for(let p=o.s;p<o.s+H;p++)if((load[K(o.date,p)]||0)>=N)return false;return true};
+  const add=(o,v)=>{for(let p=o.s;p<o.s+H;p++){const k=K(o.date,p);load[k]=(load[k]||0)+v}};
+  const cost=o=>{let c=0;for(let p=o.s;p<o.s+H;p++)c+=load[K(o.date,p)]||0;return c};
+  const order=shuffle(classes.slice()).sort((a,b)=>opts[a].length-opts[b].length);
+  const cur={};let best={},bestN=-1,steps=0;
+  function dfs(i,placed){
+    if(++steps>300000)return true;
+    if(placed>bestN){bestN=placed;best={...cur}}
+    if(i===order.length)return placed===order.length;
+    if(placed+(order.length-i)<=bestN)return false;
+    const k=order[i];
+    const cand=shuffle(opts[k].filter(fits)).sort((a,b)=>cost(a)-cost(b));
+    for(const o of cand){cur[k]=o;add(o,1);if(dfs(i+1,placed+1))return true;add(o,-1);delete cur[k]}
+    return dfs(i+1,placed);
+  }
+  if(N)dfs(0,0);else bestN=0;
+  // 강사 배정: 시작 순서대로, 비어 있는 강사 중 맡은 반이 가장 적은 사람
+  const blocks=Object.entries(best).map(([k,o])=>({k,...o})).sort((a,b)=>a.date.localeCompare(b.date)||a.s-b.s||IDX.classes.indexOf(a.k)-IDX.classes.indexOf(b.k));
+  const busy={},cnt={};names.forEach(n=>{busy[n]=new Set();cnt[n]=0});
+  blocks.forEach(b=>{
+    const slots=Array.from({length:H},(_,i)=>K(b.date,b.s+i));
+    const free=shuffle(names.filter(n=>slots.every(x=>!busy[n].has(x)))).sort((x,y)=>cnt[x]-cnt[y]);
+    const n=free[0];b.inst=n;slots.forEach(x=>busy[n].add(x));cnt[n]++;
+  });
+  const placed=new Set(blocks.map(b=>b.k));
+  classes.forEach(k=>{if(!placed.has(k)&&!why[k])why[k]=`강사가 모자라서 남는 시간이 없어요`});
+  return {blocks,why,H,days:[...days].sort(),names,classes};
+}
+function renderPlan(){
+  const box=$("#iResult");
+  if(!PLAN){box.innerHTML="";return}
+  const {blocks,why,H,days,names,classes}=PLAN;
+  const byK={};blocks.forEach(b=>byK[b.k]=b);
+  const miss=classes.filter(k=>!byK[k]);
+  let h=`<div class="card"><h2>배정 결과: ${esc(PLAN.title)}</h2>`;
+  h+=miss.length?`<p class="banner">${blocks.length}개 반은 배정했고, ${miss.length}개 반은 자리가 없어요. ${miss.map(k=>`${k}(${esc(why[k])})`).join(", ")}. 날짜나 교시를 더 고르거나 강사 수를 늘려 보세요.</p>`:`<p class="lead" style="color:var(--ev);font-weight:600">${blocks.length}개 반 모두 ${H}시간씩 배정했어요. 강사 ${names.length}명이 같은 시간에 두 반에 들어가지 않아요.</p>`;
+  // 표
+  h+=`<div class="gridwrap" style="max-height:none"><table class="tt plan"><thead><tr><th class="rowh" rowspan="2">반</th>${days.map(d=>`<th class="dayh" colspan="${nP(dayKey(d))}">${dayKey(d)} ${md(d)}</th>`).join("")}</tr><tr>${days.map(d=>Array.from({length:nP(dayKey(d))},(_,i)=>`<th class="${i===0?"dayh":""}" style="top:33px">${i+1}</th>`).join("")).join("")}</tr></thead><tbody>`;
+  classes.forEach(k=>{
+    const b=byK[k];
+    h+=`<tr><th class="rowh">${k}<small>${esc(IDX.homeOf[k]||"")}</small></th>`;
+    days.forEach(d=>{const n=nP(dayKey(d));for(let p=1;p<=n;p++){
+      const on=b&&b.date===d&&p>=b.s&&p<b.s+H;const e=effCell(k,d,p);
+      h+=`<td class="${p===1?"dstart":""}"><div class="pc ${on?"on":e.sub?"sub":""}">${on?`${esc(b.inst)}<small>${esc(e.t)} 대신</small>`:esc(e.t||"")}</div></td>`}});
+    h+="</tr>";
+  });
+  h+=`</tbody></table></div>`;
+  // 강사별
+  h+=`<div class="instlist">${names.map(n=>{const bs=blocks.filter(b=>b.inst===n);return `<div><b>${esc(n)} · ${bs.length}개 반</b>${bs.map(b=>`${b.k} ${dayKey(b.date)} ${b.s}${H>1?"~"+(b.s+H-1):""}교시`).join("<br>")||"배정 없음"}</div>`}).join("")}</div>`;
+  h+=`<div class="row"><button class="btn primary" id="iSave" ${blocks.length?"":"disabled"}>이대로 저장</button><button class="btn" id="iAgain">다른 조합으로 다시</button><button class="btn" id="iCancel">취소</button></div><p class="lead" style="margin-top:8px">저장하면 모든 선생님의 시간표에 초록색으로 표시돼요.</p></div>`;
+  box.innerHTML=h;
+}
+function runPlan(){
+  const title=$("#iName").value.trim(),names=instNames(),H=+$("#iHours").value;
+  $("#iErr").textContent="";
+  if(!base){$("#iErr").textContent="먼저 설정 탭에서 기본 시간표를 불러와 주세요.";return}
+  if(!title){$("#iErr").textContent="수업 이름을 적어 주세요.";return}
+  if(!IF.days.size){$("#iErr").textContent="날짜를 하나 이상 골라 주세요.";return}
+  if(!names.length){$("#iErr").textContent="강사 수를 숫자로 적거나 강사 이름을 적어 주세요.";return}
+  if(new Set(names).size!==names.length){$("#iErr").textContent="강사 이름이 겹쳐요.";return}
+  const classes=IDX.classes.filter(k=>IF.classes.has(k));
+  if(!classes.length){$("#iErr").textContent="대상 반을 하나 이상 골라 주세요.";return}
+  PLAN={...planProgram({days:IF.days,H,names,classes,periods:IF.periods,allowSub:$("#iAllowSub").checked}),title};
+  renderPlan();$("#iResult").scrollIntoView({behavior:"smooth",block:"start"});
+}
+async function savePlan(){
+  if(!PLAN||!PLAN.blocks.length)return;
+  if(!me){const n=await ask("저장한 사람 이름을 적어 주세요.",{input:true,ok:"저장"});if(!n)return;me=n;lsSet("ett-name",me);renderMe()}
+  const id="p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),at=Date.now();
+  const btn=$("#iSave");btn.disabled=true;
+  try{
+    await Promise.all(PLAN.blocks.map(b=>store.add({type:"event",prog:{id,name:PLAN.title},date:b.date,dates:[b.date],classes:[b.k],periods:Array.from({length:PLAN.H},(_,i)=>b.s+i),title:PLAN.title,teacher:b.inst,note:"",by:me,at})));
+    toast(`${PLAN.blocks.length}개 반 강사 수업을 저장했어요. 모든 선생님 화면에 반영돼요.`);PLAN=null;renderAll();
+  }catch(e){console.error(e);btn.disabled=false;toast("저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.")}
+}
+function renderSavedInst(){
+  const g={};changes.filter(c=>c.type==="event"&&c.prog).forEach(c=>{(g[c.prog.id]=g[c.prog.id]||{name:c.prog.name,items:[]}).items.push(c)});
+  const list=Object.entries(g);
+  $("#iSaved").innerHTML=list.length?list.map(([id,v])=>{
+    const ds=[...new Set(v.items.map(c=>c.date))].sort().map(d=>`${dayKey(d)} ${md(d)}`).join(", ");
+    const ins=[...new Set(v.items.map(c=>c.teacher).filter(Boolean))];
+    const by=v.items[0].by;
+    return `<div class="item"><span class="tag t-event">강사 수업</span><div><div class="what">${esc(v.name)}</div><div class="note">${ds} · ${v.items.length}개 반 · 강사 ${ins.length}명</div><div class="who">${esc(by||"")}</div></div><div class="acts"><button class="btn sm danger" data-delprog="${esc(id)}">삭제</button></div></div>`}).join(""):`<p class="empty" style="padding:4px">이 주에 저장된 강사 수업이 없어요.</p>`;
+}
+async function delProg(id){
+  const items=changes.filter(c=>c.prog&&c.prog.id===id);if(!items.length)return;
+  if(!(await ask(`'${items[0].prog.name}' 강사 수업 ${items.length}개 반 배정을 모두 지울까요?`,{ok:"삭제"})))return;
+  try{await Promise.all(items.map(c=>store.remove(c.id)));toast("지웠어요.")}catch(e){toast("지우지 못했어요. 다시 해 주세요.")}
+}
+$("#iDays").onclick=e=>{const b=e.target.closest("[data-iday]");if(!b)return;const d=b.dataset.iday;IF.days.has(d)?IF.days.delete(d):IF.days.add(d);PLAN=null;renderInst()};
+$("#iPeriods").onclick=e=>{const b=e.target.closest("[data-ip]");if(!b)return;const p=+b.dataset.ip;IF.periods.has(p)?IF.periods.delete(p):IF.periods.add(p);PLAN=null;renderInst()};
+$("#iClasses").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.ig){const ks=IDX.classes.filter(k=>gradeOf(k)===b.dataset.ig);const all=ks.every(k=>IF.classes.has(k));ks.forEach(k=>all?IF.classes.delete(k):IF.classes.add(k))}
+  else{const k=b.dataset.ik;IF.classes.has(k)?IF.classes.delete(k):IF.classes.add(k)}PLAN=null;renderInst()};
+$("#iRun").onclick=runPlan;
+$("#iResult").onclick=e=>{if(e.target.id==="iSave")savePlan();if(e.target.id==="iAgain")runPlan();if(e.target.id==="iCancel"){PLAN=null;renderPlan()}};
+$("#iSaved").onclick=e=>{const b=e.target.closest("[data-delprog]");if(b)delProg(b.dataset.delprog)};
 
 /* ================== 화면: 변경 목록 ================== */
 let listF="all";
@@ -708,6 +900,7 @@ function renderAll(){
   if(tab==="cls")renderCls();
   if(tab==="tch")renderTch();
   if(tab==="free")renderFree();
+  if(tab==="inst")renderInst();
   renderGradeBtn();
   if(tab==="list")renderList();
   if(tab==="set")renderSet();
@@ -929,7 +1122,7 @@ function move(dir){
 }
 $("#prevBtn").onclick=()=>move(-1);$("#nextBtn").onclick=()=>move(1);
 $("#todayBtn").onclick=()=>{const wk=mondayOf(homeDate())!==mondayOf(viewDate);viewDate=homeDate();if(wk)watchWeek();renderAll()};
-$("#addBtn").onclick=()=>openChg({type:"change",cls:tab==="cls"?selCls:undefined,date:viewDate});
+
 $("#gradeChips").onclick=e=>{const b=e.target.closest("[data-g]");if(!b)return;gradeF=b.dataset.g;lsSet("ett-grade",gradeF);renderAll()};
 $("#clsSelect").onchange=e=>{selCls=e.target.value;lsSet("ett-cls",selCls);renderAll()};
 $("#tchSelect").onchange=e=>{selTch=e.target.value;lsSet("ett-tch",selTch);renderAll()};
@@ -939,9 +1132,8 @@ document.addEventListener("click",e=>{
   const fc=e.target.closest("[data-free-date]");
   if(fc){openFree(fc.dataset.freeDate,+fc.dataset.freeP);return}
   const c=e.target.closest(".tt .cell");
-  if(c){if(c.dataset.absentOf){openChg({type:"absent",date:c.dataset.date,p:+c.dataset.p,teacher:c.dataset.absentOf});return}
-    const cls=c.dataset.cls,date=c.dataset.date,p=+c.dataset.p;
-    openChg({type:"change",cls,date,p,teacher:tab==="tch"?selTch:undefined});return}
+  if(c){if(c.dataset.absentOf||!c.dataset.cls){openFree(c.dataset.date,+c.dataset.p);return}
+    openCell(c.dataset.cls,c.dataset.date,+c.dataset.p);return}
   const ed=e.target.closest("[data-edit]");if(ed){const ch=changes.find(x=>x.id===ed.dataset.edit);if(ch){if($("#chgDlg").open)$("#chgDlg").close();openChg({edit:ch})}return}
   const dl=e.target.closest("[data-del]");if(dl){if($("#chgDlg").open)$("#chgDlg").close();delChg(dl.dataset.del);return}
 });
@@ -982,7 +1174,7 @@ $("#gpGrid").onclick=e=>{const b=e.target.closest("[data-pick]");if(!b)return;
 $("#gradeBtn").onclick=showGradePick;
 $("#freeClose").onclick=()=>$("#freeDlg").close();
 $("#freeDlg").addEventListener("click",e=>{if(e.target===e.currentTarget)e.currentTarget.close()});
-$("#freeAdd").onclick=()=>{const {date,p}=freeCur;$("#freeDlg").close();openChg({type:"change",cls:selCls||gradeClasses()[0],date,p})};
+
 document.addEventListener("click",e=>{const b=e.target.closest("[data-goteacher]");if(!b)return;
   const n=b.dataset.goteacher;document.querySelectorAll("dialog[open]").forEach(d=>d.close());
   selTch=n;lsSet("ett-tch",n);$("#tchSearch").value="";selectTab("tch")},true);
